@@ -1,0 +1,5 @@
+# Framework reference environment (Python 3.10). Install the matching CUDA wheels first.
+torch==2.7.0
+torchvision==0.22.0
+numpy==2.2.5
+Pillow==11.2.1

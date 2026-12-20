@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 226 66" role="img" aria-labelledby="name">
+  <title id="name">ODP · Online Drift Projection</title>
+  <style>
+    .word{fill:#172f3a}
+    @media (prefers-color-scheme:dark){.word{fill:#dfefef}}
+  </style>
+  <g stroke-linejoin="round" stroke-linecap="round" stroke-width="3" fill="none">
+    <g stroke="#397eae">
+      <path d="M11 18 29 9"/><circle cx="7" cy="20" r="4.5"/><circle cx="33" cy="7" r="5.9" fill="#397eae" stroke="none"/>
+    </g>
+    <g stroke="#9469bc">
+      <path d="M16 36 46 21"/><path d="M11 32 17 38 11 44 5 38Z"/>
+      <path d="M51 12 58 19 51 26 44 19Z" fill="#9469bc" stroke="none"/>
+    </g>
+    <g stroke="#d87031">
+      <path d="M21 55 64 33"/><path d="M15 50 22 62H8Z"/>
+      <path d="M69 22 77 36H61Z" fill="#d87031" stroke="none"/>
+    </g>
+  </g>
+  <path class="word" fill-rule="evenodd" d="M113 9a24 24 0 1 1 0 48 24 24 0 1 1 0-48Zm0 10a13.5 14 0 1 0 0 28 13.5 14 0 1 0 0-28Zm31-9h17c31 0 31 46 0 46h-17Zm10.5 9.5v27h6.5c17 0 17-27 0-27Z"/>
+  <path fill-rule="evenodd" fill="#07887c" d="M190 10h18c22 0 22 32 0 32h-7.5v14H190Zm10.5 9.4v13.2h7.5c8.8 0 8.8-13.2 0-13.2Z"/>
+</svg>

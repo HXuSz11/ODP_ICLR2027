@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From drift to distillation weights · Online Drift Projection</title>
+<style>
+  :root { color-scheme: light; --ink:#172f3a; --quiet:#4e6470; --line:#d6e1e3;
+          --teal:#00796f; --deep:#006158; --slate:#66728a; }
+  * { box-sizing:border-box }
+  body { margin:0; color:var(--ink); background:#fbfcfa; font:16px/1.5 system-ui,sans-serif }
+  main { max-width:1100px; width:92%; margin:clamp(20px,5vh,60px) auto 44px }
+  h1,h2 { font-family:Georgia,"Times New Roman",serif; font-weight:600; line-height:1.1 }
+  h1 { font-size:clamp(34px,4.7vw,57px); letter-spacing:-.038em; margin:24px 0 14px }
+  h2 { font-size:clamp(22px,2.5vw,28px); letter-spacing:-.025em; margin:0 }
+  p { margin:0 }
+  .mast { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+          border-bottom:1px solid var(--line); padding-bottom:14px; color:var(--quiet); font-size:14px }
+  .brand { color:var(--deep); font-weight:750; font-size:13px; text-transform:uppercase;
+           letter-spacing:.11em; display:inline-flex; gap:10px; align-items:center }
+  .intro { font-size:clamp(16px,1.7vw,19px); color:var(--quiet); max-width:78ch; text-wrap:pretty }
+  .plots { display:grid; grid-template-columns:1fr 1fr; gap:clamp(25px,4vw,54px); margin-top:30px }
+  .plots section { min-width:0 }
+  .legend { display:flex; gap:clamp(12px,2vw,25px); margin:10px 0 15px; font-size:14px; color:var(--quiet) }
+  .legend span,.classes span,.drifts span { display:inline-flex; gap:7px; align-items:center }
+  .legend i { width:11px; height:11px; background:var(--ink); border:2px solid var(--ink); border-radius:50% }
+  .legend i.empty { background:white }
+  .legend i.kd, .legend i.odp { width:15px; height:11px; border-radius:1px; border-width:1px }
+  i.kd,.bar.kd { background:#c1c9d4; border-color:var(--slate) }
+  i.odp,.bar.odp { background:var(--teal); border-color:var(--deep) }
+  .legend span:last-child:has(i.odp) { color:var(--deep); font-weight:650 }
+  .plot { position:relative; aspect-ratio:188/100; width:100% }
+  #plane { display:block; background:#f4f8f9; box-shadow:inset 0 0 0 1px var(--line); border-radius:4px }
+  .handle { cursor:grab; touch-action:none; outline:none; user-select:none; -webkit-tap-highlight-color:transparent }
+  .handle:active { cursor:grabbing }
+  .handle .ring { fill:currentColor; fill-opacity:.1; stroke:currentColor; stroke-opacity:0; stroke-width:.7 }
+  .handle:is(:hover,:focus-visible,.active) .ring { stroke-opacity:.95; fill-opacity:.18 }
+  .handle:focus-visible .ring { stroke-width:1.15; stroke-dasharray:2 1 }
+  .chart { position:absolute; inset:13px 0 0 33px; border-bottom:1px solid #607580 }
+  .tick { position:absolute; width:100%; height:0; border-top:1px dashed #c4d2d6; pointer-events:none }
+  .tick b { position:absolute; transform:translateY(-55%); right:calc(100% + 8px); font-weight:500;
+            color:var(--quiet); font-size:13px; font-variant-numeric:tabular-nums }
+  .tick.ref { border-color:#77859a }
+  .columns,.classes,.drifts { display:grid; grid-template-columns:repeat(3,1fr); text-align:center }
+  .columns { position:absolute; inset:0 }
+  .pair { display:flex; gap:4%; align-items:end; justify-content:center; height:100%; min-width:0 }
+  .bar { width:25%; position:relative; border:1px solid; border-top-width:3px; border-bottom:none }
+  .bar.kd { height:66.666667%; background:linear-gradient(#b9c0cd,#d6dbe2) }
+  .bar.odp { background:linear-gradient(var(--teal),#36988f) }
+  .bar output { color:var(--deep); position:absolute; bottom:calc(100% + 4px); left:50%;
+                transform:translateX(-50%); font-size:clamp(13px,1.5vw,17px); font-weight:700;
+                font-variant-numeric:tabular-nums; line-height:1.25; background:#fbfcfa; padding:0 2px }
+  .classes,.drifts { margin-top:10px; font-size:clamp(12px,1.3vw,15px); font-weight:600;
+                     font-variant-numeric:tabular-nums; justify-items:center }
+  .classes { margin-left:33px }
+  .key { width:13px; height:13px; flex-shrink:0 }
+  .tip { margin-top:13px; color:var(--quiet); font-size:14px; text-wrap:pretty }
+  .actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+             gap:18px 34px; border-block:1px solid var(--line); margin-top:25px; padding-block:18px }
+  .control { display:flex; align-items:center; flex:1 1 370px; max-width:550px; flex-wrap:wrap; gap:6px 16px }
+  .control label { white-space:nowrap; font-weight:600; font-size:15px }
+  .control output { display:inline-block; color:var(--deep); min-width:3ch; font-variant-numeric:tabular-nums }
+  input[type=range] { flex:1 1 130px; height:32px; accent-color:var(--teal); margin:0; cursor:pointer }
+  .buttons { display:flex; align-items:center; gap:10px }
+  button { font:600 15px system-ui,sans-serif; color:var(--deep); background:white; min-height:41px;
+           padding:7px 17px; border:1px solid #aac5c2; border-radius:6px; cursor:pointer }
+  button:hover { background:#e8f4f2 }
+  #reset { background:var(--deep); color:white; border-color:var(--deep) }
+  #reset:hover { background:#004f48 }
+  :focus-visible { outline:3px solid #316692; outline-offset:3px }
+  details { color:var(--quiet); margin-top:19px; font-size:15px }
+  summary { color:var(--deep); cursor:pointer; font-weight:650; width:fit-content }
+  details p { margin:12px 0; max-width:85ch }
+  .math { font:20px/1.5 Georgia,serif; color:var(--ink); display:flex; gap:8px 38px; flex-wrap:wrap }
+  .math span { white-space:nowrap }
+  .math sub { font-size:.7em }
+  .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%) }
+  @media(max-width:760px){
+    main { width:90%; max-width:550px }
+    .plots { grid-template-columns:1fr; margin-top:24px; gap:24px }
+    .legend { margin:8px 0 13px; font-size:13px }
+    .classes span,.drifts span { gap:4px }
+    .actions { gap:10px; margin-top:19px; padding-block:14px }
+    .buttons { width:100% }
+    .buttons button { flex:1 }
+    .mast { font-size:12px; gap:4px }
+    .brand { font-size:11px }
+    h1 { margin-top:18px }
+    .tip { font-size:13px; margin-top:9px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mast">
+      <span class="brand">
+        <svg width="33" height="23" viewBox="0 0 33 23" aria-hidden="true">
+          <path d="M5 18L28 5" stroke="currentColor" stroke-width="2"/>
+          <circle cx="5" cy="18" r="4" fill="white" stroke="currentColor" stroke-width="2"/>
+          <circle cx="28" cy="5" r="5" fill="currentColor"/>
+        </svg>
+        Online Drift Projection
+      </span>
+      <span>Interactive schematic</span>
+    </div>
+    <h1>From drift to distillation weights</h1>
+    <p class="intro">As the encoder learns new classes, old classes can move by different amounts.
+      ODP estimates that movement by projecting cached class means without replaying old images.</p>
+  </header>
+  <noscript>Enable JavaScript to explore this figure.</noscript>
+  <div class="plots">
+    <section aria-labelledby="left-title">
+      <h2 id="left-title">Prototype displacement</h2>
+      <div class="legend"><span><i class="empty"></i>Cached mean</span><span><i></i>Projected mean</span></div>
+      <svg class="plot" id="plane" viewBox="3 31 188 100" role="group" aria-labelledby="left-title" aria-describedby="hint">
+        <defs>
+          <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+            <circle cx="3.5" cy="3.5" r=".43" fill="#c5d5da"/>
+          </pattern>
+        </defs>
+        <rect x="3" y="31" width="188" height="100" fill="url(#dots)" pointer-events="none"/>
+        <g id="vectors"></g><g id="means"></g><g id="points"></g>
+      </svg>
+      <div class="drifts" id="drifts" aria-label="Displacement in drawing units"></div>
+      <p class="tip" id="hint">Drag a solid marker or select it with Tab and use the arrow keys.
+        Each arrow’s length gives the estimated drift δ.</p>
+    </section>
+    <section aria-labelledby="right-title">
+      <h2 id="right-title">Old-class distillation weights</h2>
+      <div class="legend"><span><i class="kd"></i>Uniform KD</span><span><i class="odp"></i>ODP (DWD)</span></div>
+      <div class="plot">
+        <div class="chart">
+          <div aria-hidden="true">
+            <div class="tick" style="bottom:100%"><b>1.5</b></div>
+            <div class="tick ref" style="bottom:66.666667%"><b>1.0</b></div>
+            <div class="tick" style="bottom:33.333333%"><b>0.5</b></div>
+            <div class="tick" style="bottom:0;border:none"><b>0</b></div>
+          </div>
+          <div class="columns" id="bars"></div>
+        </div>
+      </div>
+      <div class="classes" id="classes"></div>
+      <p class="tip">Longer arrows receive larger coefficients when κ is positive.
+        The three weights always average 1.</p>
+    </section>
+  </div>
+  <div class="actions">
+    <div class="control">
+      <label for="kappa">Sigmoid sharpness &nbsp;κ = <output id="kvalue" for="kappa">2.0</output></label>
+      <input type="range" id="kappa" min="0" max="6" step="0.1" value="2" aria-describedby="sharpness">
+    </div>
+    <div class="buttons">
+      <button type="button" id="equal">Equal drift</button>
+      <button type="button" id="reset">Reset</button>
+    </div>
+  </div>
+  <p class="tip" id="sharpness">Try setting κ to 0. All three weights become 1, even when the displacements differ.</p>
+  <details>
+    <summary>How are the weights computed?</summary>
+    <p>The forward projector A maps a cached mean μ<sub>c</sub> into the new feature space.
+       Divide its displacement by the largest displacement, apply a sigmoid and normalize by the mean score.</p>
+    <div class="math">
+      <span>δ<sub>c</sub> = ‖A(μ<sub>c</sub>) − μ<sub>c</sub>‖₂</span>
+      <span>s<sub>c</sub> = σ(κ δ<sub>c</sub> / (δ<sub>max</sub> + ε))</span>
+      <span>w<sub>c</sub> = 3s<sub>c</sub> / (s₁ + s₂ + s₃)</span>
+    </div>
+    <p>Each weight scales the corresponding old-class term in the teacher–student cross-entropy.
+       The positions and κ are illustrative. This example uses ε = 10⁻⁸ to handle zero displacement.</p>
+  </details>
+  <div id="status" class="sr" role="status"></div>
+</main>
+<script>
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const plane = $("plane");
+  const models = [
+    {name:"circle", color:"#316692", origin:[32,74], start:[49,61], shape:'<circle r="4.2"/>'},
+    {name:"diamond", color:"#7955A3", origin:[108,49], start:[153,72], shape:'<path d="M0 -5.1L5.1 0 0 5.1 -5.1 0Z"/>'},
+    {name:"triangle", color:"#BF5923", origin:[27,112], start:[171,93], shape:'<path d="M0 -5.4L5 3.8H-5Z"/>'}
+  ];
+  let drag = null;
+  function group(parent, html) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    el.innerHTML = html;
+    $(parent).appendChild(el);
+    return el;
+  }
+  function coordinates(e) {
+    const p = plane.createSVGPoint();
+    p.x = e.clientX; p.y = e.clientY;
+    return p.matrixTransform(plane.getScreenCTM().inverse());
+  }
+  function move(m, x, y) {
+    m.x = Math.max(12, Math.min(182, x));
+    m.y = Math.max(40, Math.min(122, y));
+    render();
+  }
+  function describe() {
+    $("status").textContent = models.map((m,i) =>
+      "Class " + (i+1) + ", displacement " + m.distance.toFixed(1) + ", weight " + m.weight.toFixed(3)
+    ).join(". ");
+  }
+  models.forEach((m,i) => {
+    const n = i+1;
+    const [x,y] = m.origin;
+    const key = '<svg aria-hidden="true" class="key" viewBox="-6 -6 12 12" fill="'+m.color+'">'+m.shape+'</svg>';
+    $("drifts").insertAdjacentHTML("beforeend", '<span>'+key+'<span id="d'+i+'"></span></span>');
+    $("classes").insertAdjacentHTML("beforeend", '<span>'+key+'Class '+n+'</span>');
+    $("bars").insertAdjacentHTML("beforeend", '<div class="pair"><div class="bar kd" aria-label="Class '+n+' uniform weight 1"></div><div class="bar odp" id="b'+i+'"><output id="w'+i+'" role="img"></output></div></div>');
+    m.vector = group("vectors", '<path stroke="'+m.color+'" stroke-opacity=".09" stroke-width="5"/><path stroke="'+m.color+'" stroke-width="1.35"/><path fill="'+m.color+'"/>');
+    group("means", '<g transform="translate('+x+' '+y+')" stroke="'+m.color+'" stroke-width="1.4" fill="white">'+m.shape+'</g>');
+    m.point = group("points", '<circle r="10" fill="transparent"/><circle class="ring" r="8"/><g fill="currentColor" stroke="white" stroke-width=".45">'+m.shape+'</g>');
+    m.point.setAttribute("class","handle");
+    m.point.setAttribute("tabindex","0");
+    m.point.setAttribute("role","button");
+    m.point.setAttribute("aria-describedby","hint");
+    m.point.style.color = m.color;
+    m.point.addEventListener("pointerdown", e => {
+      if (drag || e.button !== 0) return;
+      e.preventDefault();
+      m.point.focus({preventScroll:true});
+      m.point.setPointerCapture(e.pointerId);
+      const p = coordinates(e);
+      drag = {id:e.pointerId, dx:m.x-p.x, dy:m.y-p.y};
+      m.point.classList.add("active");
+    });
+    m.point.addEventListener("pointermove", e => {
+      if (!drag || drag.id !== e.pointerId || !m.point.hasPointerCapture(e.pointerId)) return;
+      const p = coordinates(e);
+      move(m, p.x+drag.dx, p.y+drag.dy);
+    });
+    m.point.addEventListener("lostpointercapture", () => {
+      drag = null; m.point.classList.remove("active"); describe();
+    });
+    m.point.addEventListener("keydown", e => {
+      const d = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
+      if (d) {
+        e.preventDefault();
+        const step = e.shiftKey ? 5 : 1;
+        move(m, m.x+d[0]*step, m.y+d[1]*step);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault(); move(m,...m.start);
+      }
+    });
+    m.point.addEventListener("keyup",describe);
+  });
+  function render() {
+    const k = Number($("kappa").value);
+    $("kvalue").value = k.toFixed(1);
+    for (const m of models) {
+      const [x,y] = m.origin;
+      const dx = m.x-x, dy = m.y-y;
+      const length = m.distance = Math.hypot(dx,dy);
+      m.point.setAttribute("transform","translate("+m.x+" "+m.y+")");
+      m.vector.setAttribute("transform","translate("+x+" "+y+") rotate("+(Math.atan2(dy,dx)*180/Math.PI)+")");
+      const [shade,stem,head] = m.vector.children;
+      const end = Math.max(0,length - 6);
+      const tip = Math.max(0,Math.min(5,(end-5)*.65));
+      shade.setAttribute("d","M0 0H"+length);
+      stem.setAttribute("d","M0 0H"+(end-tip+.2));
+      head.setAttribute("d","M"+end+" 0l"+(-tip)+" "+(tip*.56)+"v"+(-tip*1.12)+"Z");
+    }
+    const max = Math.max(...models.map(m=>m.distance));
+    const scores = models.map(m=>1/(1+Math.exp(-k*m.distance/(max+1e-8))));
+    const mean = scores.reduce((a,b)=>a+b,0)/scores.length;
+    models.forEach((m,i) => {
+      m.weight = scores[i]/mean;
+      const n = i+1, w = m.weight.toFixed(3);
+      $("d"+i).textContent = "δ"+["₁","₂","₃"][i]+" = "+m.distance.toFixed(1);
+      $("b"+i).style.height = (m.weight/1.5*100)+"%";
+      $("w"+i).value = w;
+      $("w"+i).setAttribute("aria-label","Class "+n+" weight "+w);
+      m.point.setAttribute("aria-label","Class "+n+" "+m.name+" projection, displacement "+m.distance.toFixed(1)+". Enter resets this point.");
+    });
+  }
+  function reset() {
+    $("kappa").value = 2;
+    for (const m of models) [m.x,m.y] = m.start;
+    render();
+  }
+  $("equal").addEventListener("click", () => {
+    for (const m of models) { m.x = m.origin[0]+48; m.y = m.origin[1] }
+    render(); describe();
+  });
+  $("reset").addEventListener("click", () => { reset(); describe() });
+  $("kappa").addEventListener("input",render);
+  $("kappa").addEventListener("change",describe);
+  reset();
+</script>
+</body>
+</html>
