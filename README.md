@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://openreview.net/forum?id=1kI6KlrEh1"><strong>Paper on OpenReview</strong></a> &nbsp;·&nbsp;
+  <a href="https://arxiv.org/abs/2612.33767"><strong>Paper on arXiv</strong></a> &nbsp;·&nbsp;
+  <a href="https://openreview.net/forum?id=1kI6KlrEh1">OpenReview</a> &nbsp;·&nbsp;
   <a href="#how-odp-works">Method</a> &nbsp;·&nbsp;
   <a href="docs/odp-demo.html">Interactive figure</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
@@ -175,9 +176,9 @@ See the [training protocol](PROTOCOL.md) for dataset settings, optional projecto
 @inproceedings{xu2027odp,
   title     = {Adaptive Distillation via Online Drift Projection for Exemplar-Free Class-Incremental Learning},
   author    = {Xu, Hongye and Krawczyk, Bartosz},
-  booktitle = {International Conference on Learning Representations},
+  booktitle = {The Fifteenth International Conference on Learning Representations},
   year      = {2027},
-  url       = {https://openreview.net/forum?id=1kI6KlrEh1}
+  url       = {https://arxiv.org/abs/2612.33767}
 }
 ```
 
